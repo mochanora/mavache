@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Ma Vache — Inscriptions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap" rel="stylesheet">
+<style>
+:root{--blue:#0749AA;--cream:#E7E1D9;--card:#FAF7F2;--ink:#0B2550;--muted:#5A6478;--line:#C9C1B5;--sun:#C98A2B}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--cream);color:var(--ink);font:16px/1.55 "DM Sans","Helvetica Neue",Arial,sans-serif}
+h1,h2{font-family:"Lilita One","Arial Black",sans-serif;font-weight:400;margin:0;line-height:1.05}
+.top{background:var(--blue);color:var(--cream);padding:22px max(5vw,16px)}
+.top .in{max-width:980px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.top h1{font-size:32px}
+.main{max-width:980px;margin:0 auto;padding:24px max(5vw,16px) 48px}
+.btn{font:700 15px "DM Sans",sans-serif;border:2px solid var(--blue);color:var(--blue);background:transparent;border-radius:12px;min-height:44px;padding:0 16px;cursor:pointer}
+.btn.solid{background:var(--blue);color:var(--cream)}
+.top .btn{border-color:var(--cream);color:var(--cream)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.login{max-width:420px;margin:40px auto;background:var(--card);border-radius:16px;padding:28px}
+.login h2{font-size:28px;color:var(--blue)}
+.login input{width:100%;font:16px "DM Sans",sans-serif;height:52px;border:2px solid var(--line);border-radius:12px;padding:0 14px;margin:16px 0 12px;background:#fff;color:var(--ink)}
+.err{color:#B3261E;font-size:14px;min-height:1em;margin:8px 0 0}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:16px}
+.muted{color:var(--muted);font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:18px}
+.stat{background:var(--card);border-radius:12px;padding:14px 16px}
+.stat b{display:block;font:400 30px/1.1 "Lilita One",sans-serif;color:var(--blue)}
+.stat span{font-size:13px;color:var(--muted)}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.filters button{font:500 14px "DM Sans",sans-serif;border:0;border-radius:999px;padding:8px 14px;min-height:36px;background:#CFDAEE;color:var(--ink);cursor:pointer}
+.filters button[aria-pressed=true]{background:var(--blue);color:var(--cream)}
+.tbl{background:var(--card);border-radius:12px;overflow:hidden}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:11px 14px;text-align:start;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--muted);font-weight:700}
+td.n{text-align:end;white-space:nowrap}td.t{white-space:nowrap}
+td a{color:var(--blue);font-weight:700}
+.empty{padding:22px;color:var(--muted);text-align:center}
+@media(max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}table{font-size:14px}thead{display:none}tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}td{border:0;padding:3px 14px 3px 8.5em;display:flow-root;text-align:start!important}td::before{content:attr(data-l);float:left;width:7.5em;margin-left:-7.5em;color:var(--muted)}}
+</style>
+</head>
+<body>
+<header class="top"><div class="in"><h1>Inscriptions Ma Vache</h1><button class="btn" id="out" type="button" hidden>Se déconnecter</button></div></header>
+
+<main class="main">
+  <form class="login" id="login">
+    <h2>Accès privé</h2>
+    <p class="muted">Entrez le code secret défini dans votre Apps Script.</p>
+    <label for="code" class="muted">Code</label>
+    <input id="code" type="password" autocomplete="current-password">
+    <button class="btn solid" type="submit" style="width:100%">Voir les inscriptions</button>
+    <p class="err" id="lerr" role="alert"></p>
+  </form>
+
+  <section id="list" hidden>
+    <div class="bar">
+      <span class="muted" id="when"></span>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn" id="refresh" type="button">Actualiser</button>
+        <button class="btn solid" id="copy" type="button">Copier pour Excel / Sheets</button>
+      </div>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div class="filters" id="filters">
+      <button type="button" data-f="" aria-pressed="true">Tous</button>
+      <button type="button" data-f="Particulier" aria-pressed="false">Particuliers</button>
+      <button type="button" data-f="HORECA" aria-pressed="false">HORECA</button>
+      <button type="button" data-f="Bureau" aria-pressed="false">Bureaux</button>
+    </div>
+    <div class="tbl"><table><thead><tr><th>Date</th><th>Type</th><th>L / semaine</th><th>WhatsApp</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <p class="err" id="err" role="alert"></p>
+  </section>
+</main>
+
+<script>
+{
+// ↓↓↓ Même URL que dans index.html (se termine par /exec)
+const SCRIPT_URL = "COLLEZ_ICI_L_URL_APPS_SCRIPT";
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let code = "", data = [], filtre = "", timer = null;
+try { code = localStorage.getItem("mv_code") || ""; } catch {}
+
+const fmt = s => { const d = new Date(s); return isNaN(d) ? esc(s) : d.toLocaleDateString("fr-FR",{day:"numeric",month:"short",year:"numeric"}) + " " + d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}); };
+
+async function charger(){
+  $("err").textContent = "";
+  try {
+    const r = await fetch(SCRIPT_URL + "?code=" + encodeURIComponent(code));
+    const j = await r.json();
+    if (!j.ok) { deconnecter("Code incorrect."); return; }
+    try { localStorage.setItem("mv_code", code); } catch {}
+    data = (j.inscriptions || []).sort((a,b) => new Date(b.date) - new Date(a.date));
+    $("login").hidden = true; $("list").hidden = false; $("out").hidden = false;
+    $("when").textContent = "Mis à jour à " + new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}) + " · actualisation auto chaque minute";
+    rendre();
+    clearTimeout(timer); timer = setTimeout(charger, 60000);
+  } catch(e) {
+    if ($("list").hidden) $("lerr").textContent = "Impossible de joindre le Google Sheet. Vérifiez l'URL du script.";
+    else $("err").textContent = "Actualisation impossible. Vérifiez votre connexion.";
+  }
+}
+
+function rendre(){
+  const of = t => data.filter(e => e.type === t);
+  const L = list => list.reduce((a,e) => a + (+e.litres || 0), 0);
+  $("stats").innerHTML = [
+    ["Inscrits", data.length],
+    ["Litres / semaine au total", L(data)],
+    ["Particuliers · HORECA · Bureaux", `${of("Particulier").length} · ${of("HORECA").length} · ${of("Bureau").length}`],
+    ["Litres HORECA + bureaux", L(of("HORECA")) + L(of("Bureau"))]
+  ].map(([l,v]) => `<div class="stat"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("");
+  const vis = filtre ? of(filtre) : data;
+  $("rows").innerHTML = vis.length ? vis.map(e => {
+    const digits = String(e.telephone || "").replace(/\D/g, "");
+    return `<tr><td class="t" data-l="Date">${fmt(e.date)}</td><td data-l="Type">${esc(e.type)}</td><td class="n" data-l="L / semaine">${esc(e.litres)} L</td><td class="t" data-l="WhatsApp"><a href="https://wa.me/${digits}" target="_blank" rel="noopener">${esc(e.telephone)}</a></td></tr>`;
+  }).join("") : `<tr><td colspan="4" class="empty">Aucune inscription pour l'instant.</td></tr>`;
+}
+
+function deconnecter(msg){
+  clearTimeout(timer); code = ""; data = [];
+  try { localStorage.removeItem("mv_code"); } catch {}
+  $("list").hidden = true; $("out").hidden = true; $("login").hidden = false;
+  $("lerr").textContent = msg || ""; $("code").value = ""; $("code").focus();
+}
+
+$("login").addEventListener("submit", e => { e.preventDefault(); code = $("code").value.trim(); if (code) { $("lerr").textContent = "Chargement…"; charger(); } });
+$("out").addEventListener("click", () => deconnecter());
+$("refresh").addEventListener("click", charger);
+$("filters").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  filtre = b.dataset.f;
+  document.querySelectorAll("#filters button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  rendre();
+});
+$("copy").addEventListener("click", async () => {
+  const txt = ["Date\tType\tLitres par semaine\tTéléphone", ...data.map(e => [fmt(e.date), e.type, e.litres, e.telephone].join("\t"))].join("\n");
+  try { await navigator.clipboard.writeText(txt); $("copy").textContent = "Copié ✓"; } catch { $("copy").textContent = "Copie impossible"; }
+  setTimeout(() => $("copy").textContent = "Copier pour Excel / Sheets", 2000);
+});
+
+if (code) charger();
+}
+</script>
+</body>
+</html>
