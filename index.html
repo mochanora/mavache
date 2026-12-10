@@ -13,7 +13,7 @@
 <style>
 /* ======================================================
    RÉGLAGE : collez ici l'URL de votre Google Apps Script
-   https://script.google.com/macros/s/AKfycbzPXqhDMoqPQOIUD-IuvyYauZxJ5unLbj4UVX-uqzRAMyYDSsWPlVhE5eC28cLkNOArDQ/exec
+   (voir le fichier ma-vache-apps-script.gs)
    ====================================================== */
 :root{--blue:#0749AA;--cream:#E7E1D9;--bg:#E7E1D9;--card:#FAF7F2;--ink:#0B2550;--muted:#5A6478;--brand:#0749AA;--onbrand:#E7E1D9;--line:#C9C1B5;--tint:#CFDAEE;--sun:#C98A2B}
 *{box-sizing:border-box;min-width:0}
@@ -54,6 +54,7 @@ h1,h2{font-family:"Lilita One","Arial Black",sans-serif;font-weight:400;margin:0
 .unit{color:var(--muted);white-space:nowrap}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .chips button{font:500 14px "DM Sans",sans-serif;border:0;border-radius:999px;padding:8px 14px;min-height:36px;background:var(--tint);color:var(--ink);cursor:pointer}
+.field{width:100%;font:16px "DM Sans",sans-serif;height:52px;border:2px solid var(--line);border-radius:12px;padding:0 14px;background:transparent;color:var(--ink)}
 .phone{display:flex;border:2px solid var(--line);border-radius:12px;overflow:hidden}
 .phone select,.phone input{font:16px "DM Sans",sans-serif;height:52px;border:0;background:transparent;color:var(--ink);padding:0 12px}
 .phone select{border-inline-end:2px solid var(--line);font-weight:700}
@@ -115,6 +116,14 @@ footer{text-align:center;font-size:13px;color:var(--muted);padding:0 16px 32px}
           <span class="unit">litres / semaine</span>
         </div>
         <div class="chips" id="chips"></div>
+      </div>
+      <div class="step">
+        <label class="lbl" for="nom">Votre nom</label>
+        <input class="field" id="nom" type="text" autocomplete="name" placeholder="Prénom et nom">
+      </div>
+      <div class="step" id="etabStep" hidden>
+        <label class="lbl" for="etab" id="etabLbl">Nom de l'établissement</label>
+        <input class="field" id="etab" type="text" autocomplete="organization" placeholder="Ex. : Restaurant Le Baobab">
       </div>
       <div class="step">
         <label class="lbl" for="tel">Votre numéro WhatsApp</label>
@@ -185,7 +194,7 @@ footer a{color:var(--muted)}
       <button type="button" data-f="HORECA" aria-pressed="false">HORECA</button>
       <button type="button" data-f="Bureau" aria-pressed="false">Bureaux</button>
     </div>
-    <div class="tbl"><table><thead><tr><th>Date</th><th>Type</th><th>L / semaine</th><th>WhatsApp</th></tr></thead><tbody id="arows"></tbody></table></div>
+    <div class="tbl"><table><thead><tr><th>Date</th><th>Nom</th><th>Type</th><th>Établissement</th><th>L / semaine</th><th>WhatsApp</th></tr></thead><tbody id="arows"></tbody></table></div>
   </div>
 </section>
 <footer>Ma Vache — lait frais entier du Sénégal · <a href="#equipe" id="alink">Espace équipe</a></footer>
@@ -207,6 +216,9 @@ function renderChips(){
 document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => {
   document.querySelectorAll(".seg button").forEach(x => x.setAttribute("aria-pressed", x === b));
   type = b.dataset.t; litres.value = defaults[type]; renderChips();
+  $("etabStep").hidden = type === "particulier";
+  $("etabLbl").textContent = type === "bureau" ? "Nom de l'entreprise" : "Nom de l'établissement";
+  $("etab").placeholder = type === "bureau" ? "Ex. : Société ABC" : "Ex. : Restaurant Le Baobab";
 }));
 chips.addEventListener("click", e => { const v = e.target.closest("button")?.dataset.v; if (v) litres.value = v; });
 const clamp = n => Math.min(5000, Math.max(1, Math.round(n) || 1));
@@ -222,12 +234,15 @@ function showDone(){
 $("form").addEventListener("submit", async e => {
   e.preventDefault();
   if ($("site").value) { showDone(); return; } // robot anti-spam
+  const nom = $("nom").value.trim(), etab = type === "particulier" ? "" : $("etab").value.trim();
+  if (nom.length < 2){ $("err").textContent = "Entrez votre nom."; $("nom").focus(); return; }
+  if (type !== "particulier" && etab.length < 2){ $("err").textContent = type === "bureau" ? "Entrez le nom de l'entreprise." : "Entrez le nom de l'établissement."; $("etab").focus(); return; }
   const digits = $("tel").value.replace(/\D/g, "");
   if (digits.length < 8){ $("err").textContent = "Entrez un numéro valide (au moins 8 chiffres)."; $("tel").focus(); return; }
   $("err").textContent = "";
   const go = $("go"); go.disabled = true; go.textContent = "Envoi…";
   const typeName = {particulier:"Particulier", horeca:"HORECA", bureau:"Bureau"}[type];
-  const body = new URLSearchParams({ type: typeName, litres: clamp(+litres.value), telephone: $("cc").value + " " + digits });
+  const body = new URLSearchParams({ type: typeName, litres: clamp(+litres.value), telephone: $("cc").value + " " + digits, nom: nom.slice(0, 80), etablissement: etab.slice(0, 100) });
   try {
     await fetch(SCRIPT_URL, { method: "POST", mode: "no-cors", body });
     showDone();
@@ -278,8 +293,8 @@ function rendre(){
   const vis = filtre ? of(filtre) : data;
   $("arows").innerHTML = vis.length ? vis.map(e => {
     const digits = String(e.telephone || "").replace(/\D/g, "");
-    return `<tr><td class="t" data-l="Date">${esc(fmt(e.date))}</td><td data-l="Type">${esc(e.type)}</td><td class="n" data-l="L / semaine">${esc(e.litres)} L</td><td class="t" data-l="WhatsApp"><a href="https://wa.me/${digits}" target="_blank" rel="noopener">${esc(e.telephone)}</a></td></tr>`;
-  }).join("") : `<tr><td colspan="4" class="empty">Aucune inscription pour l'instant.</td></tr>`;
+    return `<tr><td class="t" data-l="Date">${esc(fmt(e.date))}</td><td data-l="Nom"><b>${esc(e.nom || "—")}</b></td><td data-l="Type">${esc(e.type)}</td><td data-l="Établissement">${esc(e.etablissement || "—")}</td><td class="n" data-l="L / semaine">${esc(e.litres)} L</td><td class="t" data-l="WhatsApp"><a href="https://wa.me/${digits}" target="_blank" rel="noopener">${esc(e.telephone)}</a></td></tr>`;
+  }).join("") : `<tr><td colspan="6" class="empty">Aucune inscription pour l'instant.</td></tr>`;
 }
 function fermer(oublier){
   clearTimeout(timer);
@@ -298,7 +313,7 @@ $("afilters").addEventListener("click", e => {
   rendre();
 });
 $("acopy").addEventListener("click", async () => {
-  const txt = ["Date\tType\tLitres par semaine\tTéléphone", ...data.map(e => [fmt(e.date), e.type, e.litres, e.telephone].join("\t"))].join("\n");
+  const txt = ["Date\tNom\tType\tÉtablissement\tLitres par semaine\tTéléphone", ...data.map(e => [fmt(e.date), e.nom || "", e.type, e.etablissement || "", e.litres, e.telephone].join("\t"))].join("\n");
   try { await navigator.clipboard.writeText(txt); $("acopy").textContent = "Copié ✓"; } catch { $("acopy").textContent = "Copie impossible"; }
   setTimeout(() => $("acopy").textContent = "Copier pour Excel / Sheets", 2000);
 });
