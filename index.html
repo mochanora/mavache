@@ -11,6 +11,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap" rel="stylesheet">
 <style>
+/* ======================================================
+   RÉGLAGE : collez ici l'URL de votre Google Apps Script
+   (voir le fichier ma-vache-apps-script.gs)
+   ====================================================== */
 :root{--blue:#0749AA;--cream:#E7E1D9;--bg:#E7E1D9;--card:#FAF7F2;--ink:#0B2550;--muted:#5A6478;--brand:#0749AA;--onbrand:#E7E1D9;--line:#C9C1B5;--tint:#CFDAEE;--sun:#C98A2B}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "DM Sans","Helvetica Neue",Arial,sans-serif;overflow-x:clip}
@@ -131,12 +135,65 @@ footer{text-align:center;font-size:13px;color:var(--muted);padding:0 16px 32px}
     </form>
   </section>
 </main>
-<footer>Ma Vache — lait frais entier du Sénégal</footer>
+<style>
+.admin{max-width:980px;margin:0 auto 40px;padding:0 max(5vw,16px)}
+.admin h2{font-size:28px;color:var(--brand)}
+.ahead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.priv{font-size:13px;color:var(--muted);margin:4px 0 0}
+.btn{font:700 15px "DM Sans",sans-serif;border:2px solid var(--brand);color:var(--brand);background:transparent;border-radius:12px;min-height:44px;padding:0 16px;cursor:pointer}
+.btn.solid{background:var(--brand);color:var(--onbrand)}
+.alog{max-width:420px;margin:0 auto;background:var(--card);border-radius:16px;padding:24px}
+.alog input{width:100%;font:16px "DM Sans",sans-serif;height:52px;border:2px solid var(--line);border-radius:12px;padding:0 14px;margin:12px 0;background:#fff;color:var(--ink)}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.stat{background:var(--card);border-radius:12px;padding:14px 16px}
+.stat b{display:block;font:400 30px/1.1 "Lilita One",sans-serif;color:var(--brand)}
+.stat span{font-size:13px;color:var(--muted)}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.filters button{font:500 14px "DM Sans",sans-serif;border:0;border-radius:999px;padding:8px 14px;min-height:36px;background:var(--tint);color:var(--ink);cursor:pointer}
+.filters button[aria-pressed=true]{background:var(--brand);color:var(--onbrand)}
+.tbl{background:var(--card);border-radius:12px;overflow:hidden}
+.tbl table{width:100%;border-collapse:collapse;font-size:15px}
+.tbl th,.tbl td{padding:11px 14px;text-align:start;border-bottom:1px solid var(--line)}
+.tbl th{font-size:13px;color:var(--muted);font-weight:700}
+.tbl td.n{text-align:end;white-space:nowrap}.tbl td.t{white-space:nowrap}
+.tbl td a{color:var(--brand);font-weight:700}
+.empty{padding:22px;color:var(--muted);text-align:center}
+footer a{color:var(--muted)}
+@media(max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.tbl table{font-size:14px}.tbl thead{display:none}.tbl tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.tbl td{border:0;padding:3px 14px 3px 8.5em;display:flow-root;text-align:start!important}.tbl td::before{content:attr(data-l);float:left;width:7.5em;margin-left:-7.5em;color:var(--muted)}}
+</style>
+<section class="admin" id="admin" hidden>
+  <form class="alog" id="alog">
+    <h2>Espace équipe</h2>
+    <label for="acode" class="priv">Entrez votre code secret pour voir les inscriptions.</label>
+    <input id="acode" type="password" autocomplete="current-password">
+    <button class="btn solid" type="submit" style="width:100%">Voir les inscriptions</button>
+    <p class="err" id="aerr" role="alert"></p>
+  </form>
+  <div id="alist" hidden>
+    <div class="ahead">
+      <div><h2>Inscriptions</h2><p class="priv" id="awhen"></p></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn" id="arefresh" type="button">Actualiser</button>
+        <button class="btn solid" id="acopy" type="button">Copier pour Excel / Sheets</button>
+        <button class="btn" id="aout" type="button">Fermer</button>
+      </div>
+    </div>
+    <div class="stats" id="astats"></div>
+    <div class="filters" id="afilters">
+      <button type="button" data-f="" aria-pressed="true">Tous</button>
+      <button type="button" data-f="Particulier" aria-pressed="false">Particuliers</button>
+      <button type="button" data-f="HORECA" aria-pressed="false">HORECA</button>
+      <button type="button" data-f="Bureau" aria-pressed="false">Bureaux</button>
+    </div>
+    <div class="tbl"><table><thead><tr><th>Date</th><th>Type</th><th>L / semaine</th><th>WhatsApp</th></tr></thead><tbody id="arows"></tbody></table></div>
+  </div>
+</section>
+<footer>Ma Vache — lait frais entier du Sénégal · <a href="#equipe" id="alink">Espace équipe</a></footer>
 
 <script>
 {
 // ↓↓↓ Collez ici l'URL du déploiement Google Apps Script (se termine par /exec)
-const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzPXqhDMoqPQOIUD-IuvyYauZxJ5unLbj4UVX-uqzRAMyYDSsWPlVhE5eC28cLkNOArDQ/exec";
+const SCRIPT_URL = "COLLEZ_ICI_L_URL_APPS_SCRIPT";
 
 const presets = {particulier:[2,4,7,10], horeca:[20,50,100,200], bureau:[5,10,20,40]};
 const defaults = {particulier:4, horeca:50, bureau:10};
@@ -179,6 +236,73 @@ $("form").addEventListener("submit", async e => {
     go.disabled = false; go.textContent = "Rejoindre la liste d'attente";
   }
 });
+
+// ===== Espace équipe : inscriptions visibles avec le code secret =====
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = s => { const d = new Date(s); return isNaN(d) ? String(s) : d.toLocaleDateString("fr-FR",{day:"numeric",month:"short",year:"numeric"}) + " " + d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}); };
+let code = "", data = [], filtre = "", timer = null;
+try { code = localStorage.getItem("mv_code") || ""; } catch {}
+
+function ouvrir(){
+  $("admin").hidden = false;
+  if (code) charger(); else { $("alog").hidden = false; $("alist").hidden = true; $("acode").focus(); }
+  $("admin").scrollIntoView({behavior:"smooth"});
+}
+async function charger(){
+  $("aerr").textContent = "Chargement…";
+  try {
+    const r = await fetch(SCRIPT_URL + "?code=" + encodeURIComponent(code));
+    const j = await r.json();
+    if (!j.ok) { fermer(true); $("aerr").textContent = "Code incorrect."; return; }
+    try { localStorage.setItem("mv_code", code); } catch {}
+    data = (j.inscriptions || []).sort((a,b) => new Date(b.date) - new Date(a.date));
+    $("aerr").textContent = "";
+    $("alog").hidden = true; $("alist").hidden = false;
+    $("awhen").textContent = "Visible avec votre code uniquement · mis à jour à " + new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
+    rendre();
+    clearTimeout(timer); timer = setTimeout(charger, 60000);
+  } catch(e) {
+    $("alog").hidden = false; $("alist").hidden = true;
+    $("aerr").textContent = "Impossible de joindre le Google Sheet. Vérifiez l'URL du script.";
+  }
+}
+function rendre(){
+  const of = t => data.filter(e => e.type === t);
+  const L = list => list.reduce((a,e) => a + (+e.litres || 0), 0);
+  $("astats").innerHTML = [
+    ["Inscrits", data.length],
+    ["Litres / semaine au total", L(data)],
+    ["Particuliers · HORECA · Bureaux", `${of("Particulier").length} · ${of("HORECA").length} · ${of("Bureau").length}`],
+    ["Litres HORECA + bureaux", L(of("HORECA")) + L(of("Bureau"))]
+  ].map(([l,v]) => `<div class="stat"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("");
+  const vis = filtre ? of(filtre) : data;
+  $("arows").innerHTML = vis.length ? vis.map(e => {
+    const digits = String(e.telephone || "").replace(/\D/g, "");
+    return `<tr><td class="t" data-l="Date">${esc(fmt(e.date))}</td><td data-l="Type">${esc(e.type)}</td><td class="n" data-l="L / semaine">${esc(e.litres)} L</td><td class="t" data-l="WhatsApp"><a href="https://wa.me/${digits}" target="_blank" rel="noopener">${esc(e.telephone)}</a></td></tr>`;
+  }).join("") : `<tr><td colspan="4" class="empty">Aucune inscription pour l'instant.</td></tr>`;
+}
+function fermer(oublier){
+  clearTimeout(timer);
+  if (oublier) { code = ""; try { localStorage.removeItem("mv_code"); } catch {} }
+  data = []; $("alist").hidden = true;
+  if (oublier) { $("alog").hidden = false; $("acode").value = ""; } else { $("admin").hidden = true; history.replaceState(null, "", location.pathname); }
+}
+$("alink").addEventListener("click", e => { e.preventDefault(); history.replaceState(null, "", "#equipe"); ouvrir(); });
+$("alog").addEventListener("submit", e => { e.preventDefault(); code = $("acode").value.trim(); if (code) charger(); });
+$("aout").addEventListener("click", () => fermer(false));
+$("arefresh").addEventListener("click", charger);
+$("afilters").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  filtre = b.dataset.f;
+  document.querySelectorAll("#afilters button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  rendre();
+});
+$("acopy").addEventListener("click", async () => {
+  const txt = ["Date\tType\tLitres par semaine\tTéléphone", ...data.map(e => [fmt(e.date), e.type, e.litres, e.telephone].join("\t"))].join("\n");
+  try { await navigator.clipboard.writeText(txt); $("acopy").textContent = "Copié ✓"; } catch { $("acopy").textContent = "Copie impossible"; }
+  setTimeout(() => $("acopy").textContent = "Copier pour Excel / Sheets", 2000);
+});
+if (location.hash === "#equipe") ouvrir();
 }
 </script>
 </body>
